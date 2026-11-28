@@ -45,6 +45,7 @@ That also reports whether the password variable is set, without printing it.
 |---|---|---|---|
 | `host` | string | `127.0.0.1` | A bare host or IP, not a URL. IPv6 literals may be written bare (`::1`) or bracketed. |
 | `port` | 1–65535 | `4455` | From OBS → Tools → WebSocket Server Settings. |
+| `tls` | bool | `false` | Dial `wss://` instead of `ws://`. obs-websocket only serves plain `ws://`, so this is for an OBS behind a TLS-terminating proxy or tunnel. The certificate is checked against the system trust store. |
 | `password_env` | string | `OBS_WEBSOCKET_PASSWORD` | The **name** of an environment variable. Set to `""` for an OBS with authentication disabled. |
 | `connect_timeout_ms` | > 0 | `3000` | Applies to the TCP connect and the handshake together. |
 
@@ -85,6 +86,7 @@ Every flag is global — it works with or without a subcommand.
 | `--config <path>` | The config file location |
 | `--host <host>` | `connection.host` |
 | `--port <port>` | `connection.port` |
+| `--tls` | Sets `connection.tls: true` |
 | `--password-env <name>` | `connection.password_env` |
 | `--theme <id>` | `ui.theme` |
 | `--interval <ms>` | `ui.poll_interval_ms` |

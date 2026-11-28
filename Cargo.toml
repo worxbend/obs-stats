@@ -18,7 +18,15 @@ path = "src/main.rs"
 
 [dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal"] }
-tokio-tungstenite = "0.24"
+# `wss://` needs a TLS backend. rustls rather than native-tls, because linking
+# OpenSSL would break the static musl build and the aarch64 cross-compile;
+# native roots so a private CA installed on the machine is trusted.
+tokio-tungstenite = { version = "0.24", features = ["rustls-tls-native-roots"] }
+# Never used by name. tokio-tungstenite enables rustls without a crypto
+# provider, and rustls panics on the first TLS handshake when none is compiled
+# in; this feature is what selects one. ring rather than aws-lc-rs because it
+# builds without cmake.
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

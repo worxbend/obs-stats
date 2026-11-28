@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Connect over `wss://` with `connection.tls: true` or `--tls`, for an OBS behind a TLS-terminating proxy or tunnel. Certificates are verified against the system trust store.
+
 ## 0.6.0 — 2026-10-13
 
 ### Dashboard

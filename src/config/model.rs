@@ -34,6 +34,11 @@ pub struct Config {
 pub struct ConnectionConfig {
     pub host: String,
     pub port: u16,
+    /// Dial `wss://` instead of `ws://`.
+    ///
+    /// obs-websocket itself only serves plain `ws://`, so this is for an OBS
+    /// reached through a TLS-terminating proxy or tunnel.
+    pub tls: bool,
     /// Name of the environment variable holding the OBS WebSocket password.
     ///
     /// The password itself is deliberately not a config field: this file is
@@ -47,6 +52,7 @@ impl Default for ConnectionConfig {
         Self {
             host: "127.0.0.1".to_string(),
             port: 4455,
+            tls: false,
             password_env: "OBS_WEBSOCKET_PASSWORD".to_string(),
             connect_timeout_ms: 3000,
         }
@@ -54,13 +60,14 @@ impl Default for ConnectionConfig {
 }
 
 impl ConnectionConfig {
-    /// The `ws://host:port` URL this config points at.
+    /// The `ws://host:port` URL this config points at, or `wss://` with `tls`.
     pub fn url(&self) -> String {
+        let scheme = if self.tls { "wss" } else { "ws" };
         // IPv6 literals need bracketing before the port separator.
         if self.host.contains(':') && !self.host.starts_with('[') {
-            format!("ws://[{}]:{}", self.host, self.port)
+            format!("{scheme}://[{}]:{}", self.host, self.port)
         } else {
-            format!("ws://{}:{}", self.host, self.port)
+            format!("{scheme}://{}:{}", self.host, self.port)
         }
     }
 }
@@ -294,6 +301,16 @@ mod tests {
             ..ConnectionConfig::default()
         };
         assert_eq!(already.url(), "ws://[::1]:4455");
+    }
+
+    #[test]
+    fn tls_switches_the_url_scheme_to_wss() {
+        let config = ConnectionConfig {
+            host: "::1".to_string(),
+            tls: true,
+            ..ConnectionConfig::default()
+        };
+        assert_eq!(config.url(), "wss://[::1]:4455");
     }
 
     fn invalid(mutate: impl FnOnce(&mut Config)) -> String {

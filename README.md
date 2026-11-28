@@ -85,6 +85,7 @@ Watching OBS on another machine:
 
 ```sh
 obs-stats --host 192.168.1.20 --port 4455
+obs-stats --host obs.example.com --port 443 --tls   # wss://, through a TLS proxy
 ```
 
 Writing a config so you don't repeat yourself:
@@ -279,6 +280,7 @@ obs-stats --ascii --theme mono
 connection:
   host: 127.0.0.1
   port: 4455
+  tls: false                             # true dials wss:// (OBS behind a TLS proxy)
   password_env: OBS_WEBSOCKET_PASSWORD   # the *name* of the variable, never the password
   connect_timeout_ms: 3000
 

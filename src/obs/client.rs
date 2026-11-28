@@ -555,4 +555,25 @@ mod tests {
         // Attempt 0 should not underflow into the last slot.
         assert_eq!(backoff(0), Duration::from_secs(1));
     }
+
+    /// `wss://` works only while a TLS backend and a rustls crypto provider
+    /// are both compiled in. Losing the first is an error on every connect;
+    /// losing the second is a panic on the first handshake.
+    #[tokio::test]
+    async fn a_wss_url_gets_as_far_as_the_tls_handshake() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Accept and hang up, so the handshake starts and then fails.
+        tokio::spawn(async move { drop(listener.accept().await) });
+
+        let params = ConnectionParams {
+            url: format!("wss://127.0.0.1:{port}"),
+            password: None,
+            connect_timeout: Duration::from_secs(5),
+            poll_interval: Duration::from_secs(1),
+        };
+        let error = connect(&params).await.expect_err("nothing answers");
+        let reason = error.to_string();
+        assert!(!reason.contains("TLS support not compiled in"), "{reason}");
+    }
 }

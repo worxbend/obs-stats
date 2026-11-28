@@ -43,6 +43,10 @@ pub struct Cli {
     #[arg(long, value_name = "PORT", global = true)]
     pub port: Option<u16>,
 
+    /// Connect over TLS (`wss://`), for an OBS behind a TLS proxy or tunnel.
+    #[arg(long, global = true)]
+    pub tls: bool,
+
     /// Environment variable to read the OBS password from.
     #[arg(long, value_name = "NAME", global = true)]
     pub password_env: Option<String>,
@@ -107,6 +111,9 @@ impl Cli {
         }
         if let Some(port) = self.port {
             config.connection.port = port;
+        }
+        if self.tls {
+            config.connection.tls = true;
         }
         if let Some(name) = &self.password_env {
             config.connection.password_env = name.clone();
@@ -241,6 +248,12 @@ mod tests {
         assert_eq!(config.connection.host, "192.168.1.10");
         assert_eq!(config.connection.port, 4466);
         assert_eq!(config.connection.url(), "ws://192.168.1.10:4466");
+    }
+
+    #[test]
+    fn the_tls_flag_switches_the_url_to_wss() {
+        let config = resolve(&["--tls"]).unwrap();
+        assert_eq!(config.connection.url(), "wss://127.0.0.1:4455");
     }
 
     #[test]

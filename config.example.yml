@@ -14,6 +14,11 @@ connection:
   # Port from OBS → Tools → WebSocket Server Settings.
   port: 4455
 
+  # Connect with wss:// instead of ws://. obs-websocket itself only serves
+  # plain ws://, so turn this on when OBS sits behind a TLS-terminating proxy
+  # or tunnel. The certificate is checked against the system trust store.
+  tls: false
+
   # Name of the environment variable holding the OBS WebSocket password.
   #
   # The password itself is never stored here, so this file stays safe to
