@@ -41,6 +41,12 @@ base64 = "0.22"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tracing-appender = "0.2"
+# PKCS#12 client certificates. Pure Rust, so the musl build stays free of OpenSSL.
+p12-keystore = "0.4"
+# System trust store when wss presents a client certificate and
+# relay_fingerprints is empty. No certificate and no pins keep
+# tokio-tungstenite's own native-root connector.
+rustls-native-certs = "0.8"
 
 # Desktop notifications, Linux only. The default backend links C libdbus,
 # which would break the static musl build and cross-compilation; the "z"
@@ -50,7 +56,9 @@ tracing-appender = "0.2"
 notify-rust = { version = "4.17", default-features = false, features = ["z"] }
 
 [dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 tempfile = "3"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
 
 [profile.release]
 opt-level = 3

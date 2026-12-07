@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Connect over `wss://` with `connection.tls: true` or `--tls`, for an OBS behind a TLS-terminating proxy or tunnel. Certificates are verified against the system trust store.
+- Connect over `wss://` with `connection.tls: true` or `--tls`, for an OBS behind a TLS-terminating proxy or tunnel. With `connection.relay_fingerprints` empty, certificates are verified against the system trust store. A non-empty list accepts only those leaf fingerprints, including a self-signed relay certificate. `connection.client_certificate_file` presents a PKCS#12 client certificate. `ws://` is unchanged, and the OBS password handshake still runs after the socket opens.
 
 ## 0.6.0 — 2026-10-13
 

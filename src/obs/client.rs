@@ -42,13 +42,21 @@ const BACKOFF_SECONDS: [u64; 5] = [1, 2, 4, 8, 15];
 const UPDATE_CHANNEL_CAPACITY: usize = 256;
 
 /// Everything needed to open a session. Debug-safe: the password is
-/// [`Redacted`], so logging this struct cannot leak it.
+/// [`Redacted`], so logging this struct cannot leak it. The certificate
+/// fields are a path, an environment-variable name, and fingerprints.
 #[derive(Debug, Clone)]
 pub struct ConnectionParams {
     pub url: String,
     pub password: Option<Redacted>,
     pub connect_timeout: Duration,
     pub poll_interval: Duration,
+    /// PKCS#12 path. Empty presents no client certificate. Ignored for `ws://`.
+    pub client_certificate_file: String,
+    /// Environment variable holding the PKCS#12 password, never the password.
+    /// Empty means the store has no password. Ignored for `ws://`.
+    pub client_certificate_password_env: String,
+    /// `sha256:` leaf pins. Empty keeps the system trust store. Ignored for `ws://`.
+    pub relay_fingerprints: Vec<String>,
 }
 
 /// Messages pushed from the session task to the UI.
@@ -142,7 +150,7 @@ pub struct Inventory {
     pub current_collection: String,
 }
 
-type Socket =
+pub(crate) type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 /// Spawn the session task.
@@ -325,25 +333,37 @@ async fn session(
     }
 }
 
-async fn connect(params: &ConnectionParams) -> Result<Socket> {
-    let (socket, _response) = tokio::time::timeout(
-        params.connect_timeout,
-        tokio_tungstenite::connect_async(&params.url),
-    )
-    .await
-    .map_err(|_| Error::ConnectionFailed {
-        url: params.url.clone(),
-        reason: format!("timed out after {}ms", params.connect_timeout.as_millis()),
-    })?
-    .map_err(|error| Error::ConnectionFailed {
-        url: params.url.clone(),
-        reason: error.to_string(),
-    })?;
-    Ok(socket)
+pub(crate) async fn connect(params: &ConnectionParams) -> Result<Socket> {
+    let dial = async {
+        let connector = crate::obs::tls::connector(params)?;
+        let opened = match connector {
+            None => tokio_tungstenite::connect_async(&params.url).await,
+            Some(connector) => {
+                tokio_tungstenite::connect_async_tls_with_config(
+                    &params.url,
+                    None,
+                    false,
+                    Some(connector),
+                )
+                .await
+            }
+        };
+        opened.map_err(|error| Error::ConnectionFailed {
+            url: params.url.clone(),
+            reason: error.to_string(),
+        })
+    };
+    match tokio::time::timeout(params.connect_timeout, dial).await {
+        Ok(opened) => opened.map(|(socket, _response)| socket),
+        Err(_) => Err(Error::ConnectionFailed {
+            url: params.url.clone(),
+            reason: format!("timed out after {}ms", params.connect_timeout.as_millis()),
+        }),
+    }
 }
 
 /// Perform the Hello → Identify → Identified exchange and fetch `GetVersion`.
-async fn handshake(socket: &mut Socket, params: &ConnectionParams) -> Result<Version> {
+pub(crate) async fn handshake(socket: &mut Socket, params: &ConnectionParams) -> Result<Version> {
     let hello: Hello = serde_json::from_value(expect_op(socket, protocol::OP_HELLO).await?)
         .map_err(|error| Error::Protocol(format!("malformed Hello: {error}")))?;
 
@@ -571,6 +591,9 @@ mod tests {
             password: None,
             connect_timeout: Duration::from_secs(5),
             poll_interval: Duration::from_secs(1),
+            client_certificate_file: String::new(),
+            client_certificate_password_env: String::new(),
+            relay_fingerprints: Vec::new(),
         };
         let error = connect(&params).await.expect_err("nothing answers");
         let reason = error.to_string();

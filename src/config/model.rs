@@ -39,6 +39,22 @@ pub struct ConnectionConfig {
     /// obs-websocket itself only serves plain `ws://`, so this is for an OBS
     /// reached through a TLS-terminating proxy or tunnel.
     pub tls: bool,
+    /// PKCS#12 client certificate presented on `wss://`. Empty presents none.
+    ///
+    /// Ignored when [`ConnectionConfig::tls`] is false.
+    pub client_certificate_file: String,
+    /// Name of the environment variable holding the PKCS#12 password.
+    ///
+    /// Empty means the store has no password. The password itself is never a
+    /// config field. Ignored when [`ConnectionConfig::tls`] is false, and when
+    /// no certificate file is set.
+    pub client_certificate_password_env: String,
+    /// SHA-256 fingerprints of relay leaf certificates (`sha256:` + 64 hex digits).
+    ///
+    /// Empty keeps the system trust store. A non-empty list accepts only those
+    /// leaves, including a self-signed relay certificate. Ignored when
+    /// [`ConnectionConfig::tls`] is false.
+    pub relay_fingerprints: Vec<String>,
     /// Name of the environment variable holding the OBS WebSocket password.
     ///
     /// The password itself is deliberately not a config field: this file is
@@ -53,6 +69,9 @@ impl Default for ConnectionConfig {
             host: "127.0.0.1".to_string(),
             port: 4455,
             tls: false,
+            client_certificate_file: String::new(),
+            client_certificate_password_env: String::new(),
+            relay_fingerprints: Vec::new(),
             password_env: "OBS_WEBSOCKET_PASSWORD".to_string(),
             connect_timeout_ms: 3000,
         }
@@ -211,6 +230,23 @@ impl ConnectionConfig {
                 self.password_env
             )));
         }
+        if !self.client_certificate_password_env.is_empty()
+            && !is_env_name(&self.client_certificate_password_env)
+        {
+            return Err(Error::ConfigInvalid(
+                "connection.client_certificate_password_env is not a valid environment variable name"
+                    .into(),
+            ));
+        }
+        if self
+            .relay_fingerprints
+            .iter()
+            .any(|pin| parse_relay_fingerprint(pin).is_none())
+        {
+            return Err(Error::ConfigInvalid(
+                "connection.relay_fingerprints entries must be sha256: plus 64 hex digits".into(),
+            ));
+        }
         Ok(())
     }
 }
@@ -257,6 +293,24 @@ impl Config {
         self.alerts.validate()?;
         Ok(())
     }
+}
+
+const FINGERPRINT_PREFIX: &str = "sha256:";
+const FINGERPRINT_HEX_LEN: usize = 64;
+
+/// `sha256:` plus 64 hex digits. The prefix and the hex digits ignore case.
+pub(crate) fn parse_relay_fingerprint(text: &str) -> Option<[u8; 32]> {
+    if text.len() != FINGERPRINT_PREFIX.len() + FINGERPRINT_HEX_LEN
+        || !text[..FINGERPRINT_PREFIX.len()].eq_ignore_ascii_case(FINGERPRINT_PREFIX)
+    {
+        return None;
+    }
+    let hex = &text[FINGERPRINT_PREFIX.len()..];
+    let mut pin = [0u8; 32];
+    for (index, byte) in pin.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).ok()?;
+    }
+    Some(pin)
 }
 
 /// Whether `name` is a POSIX-shaped environment variable name.
@@ -356,6 +410,49 @@ mod tests {
         let mut config = Config::default();
         config.connection.password_env = String::new();
         config.validate().expect("empty password_env is allowed");
+    }
+
+    #[test]
+    fn a_config_that_omits_the_tls_material_keys_keeps_the_old_behavior() {
+        let parsed: Config = serde_yaml::from_str(
+            "connection:\n  host: 127.0.0.1\n  port: 4455\n  tls: false\n  password_env: OBS_WEBSOCKET_PASSWORD\n  connect_timeout_ms: 3000\n",
+        )
+        .unwrap();
+        assert_eq!(parsed.connection, ConnectionConfig::default());
+        assert_eq!(parsed.connection.url(), "ws://127.0.0.1:4455");
+        assert!(parsed.connection.client_certificate_file.is_empty());
+        assert!(parsed.connection.client_certificate_password_env.is_empty());
+        assert!(parsed.connection.relay_fingerprints.is_empty());
+    }
+
+    #[test]
+    fn rejects_a_relay_fingerprint_that_is_not_sha256() {
+        assert!(
+            invalid(|c| c.connection.relay_fingerprints = vec!["sha256:abcd".into()])
+                .contains("relay_fingerprints")
+        );
+        assert!(
+            invalid(|c| c.connection.relay_fingerprints = vec!["not-a-fingerprint".into()])
+                .contains("relay_fingerprints")
+        );
+    }
+
+    #[test]
+    fn accepts_an_uppercase_relay_fingerprint_even_when_tls_is_off() {
+        let mut config = Config::default();
+        config.connection.tls = false;
+        config.connection.relay_fingerprints = vec![format!("SHA256:{}", "AB".repeat(32))];
+        config
+            .validate()
+            .expect("uppercase fingerprints are canonical hex");
+    }
+
+    #[test]
+    fn rejects_a_malformed_client_certificate_password_env() {
+        assert!(
+            invalid(|c| c.connection.client_certificate_password_env = "1BAD".into())
+                .contains("client_certificate_password_env")
+        );
     }
 
     #[test]

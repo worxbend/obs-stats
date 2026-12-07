@@ -564,6 +564,9 @@ fn live_snapshot() -> Option<Snapshot> {
         password: obs_stats::config::resolve_password(&config.connection.password_env).ok()?,
         connect_timeout: Duration::from_millis(1500),
         poll_interval: Duration::from_millis(250),
+        client_certificate_file: config.connection.client_certificate_file.clone(),
+        client_certificate_password_env: config.connection.client_certificate_password_env.clone(),
+        relay_fingerprints: config.connection.relay_fingerprints.clone(),
     };
 
     let runtime = tokio::runtime::Builder::new_multi_thread()

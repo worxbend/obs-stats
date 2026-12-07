@@ -175,6 +175,12 @@ impl Cli {
             password: config::resolve_password(&config.connection.password_env)?,
             connect_timeout: Duration::from_millis(config.connection.connect_timeout_ms),
             poll_interval: Duration::from_millis(config.ui.poll_interval_ms),
+            client_certificate_file: config.connection.client_certificate_file.clone(),
+            client_certificate_password_env: config
+                .connection
+                .client_certificate_password_env
+                .clone(),
+            relay_fingerprints: config.connection.relay_fingerprints.clone(),
         })
     }
 }

@@ -281,6 +281,9 @@ connection:
   host: 127.0.0.1
   port: 4455
   tls: false                             # true dials wss:// (OBS behind a TLS proxy)
+  client_certificate_file: ""            # PKCS#12 presented on wss://; empty presents none
+  client_certificate_password_env: ""    # env name; empty means the PKCS#12 has no password
+  relay_fingerprints: []                 # sha256:<64 hex>; empty keeps the system trust store
   password_env: OBS_WEBSOCKET_PASSWORD   # the *name* of the variable, never the password
   connect_timeout_ms: 3000
 

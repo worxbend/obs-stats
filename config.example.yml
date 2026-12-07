@@ -16,8 +16,22 @@ connection:
 
   # Connect with wss:// instead of ws://. obs-websocket itself only serves
   # plain ws://, so turn this on when OBS sits behind a TLS-terminating proxy
-  # or tunnel. The certificate is checked against the system trust store.
+  # or tunnel. With relay_fingerprints empty, the certificate is checked
+  # against the system trust store. tls: false dials ws:// and does not use
+  # the three keys below. A malformed fingerprint is still rejected.
   tls: false
+
+  # PKCS#12 client certificate presented on wss://. Empty presents none.
+  client_certificate_file: ""
+
+  # Name of the environment variable holding the PKCS#12 password.
+  # Empty means the PKCS#12 has no password. Never put the password here.
+  client_certificate_password_env: ""
+
+  # SHA-256 fingerprints of relay leaf certificates (sha256: plus 64 hex
+  # digits). Empty keeps the system trust store. A non-empty list accepts
+  # only those leaves, including a self-signed relay certificate.
+  relay_fingerprints: []
 
   # Name of the environment variable holding the OBS WebSocket password.
   #

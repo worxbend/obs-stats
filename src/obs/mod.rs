@@ -13,3 +13,4 @@ pub mod client;
 pub(crate) mod codec;
 pub mod protocol;
 pub mod stats;
+mod tls;

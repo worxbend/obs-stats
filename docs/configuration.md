@@ -45,8 +45,11 @@ That also reports whether the password variable is set, without printing it.
 |---|---|---|---|
 | `host` | string | `127.0.0.1` | A bare host or IP, not a URL. IPv6 literals may be written bare (`::1`) or bracketed. |
 | `port` | 1–65535 | `4455` | From OBS → Tools → WebSocket Server Settings. |
-| `tls` | bool | `false` | Dial `wss://` instead of `ws://`. obs-websocket only serves plain `ws://`, so this is for an OBS behind a TLS-terminating proxy or tunnel. The certificate is checked against the system trust store. |
-| `password_env` | string | `OBS_WEBSOCKET_PASSWORD` | The **name** of an environment variable. Set to `""` for an OBS with authentication disabled. |
+| `tls` | bool | `false` | Dial `wss://` instead of `ws://`. obs-websocket only serves plain `ws://`, so this is for an OBS behind a TLS-terminating proxy or tunnel. `false` dials `ws://` and does not use the certificate or fingerprint keys. A malformed fingerprint or password-env name is still rejected. |
+| `client_certificate_file` | string | `""` | PKCS#12 presented on `wss://`. Empty presents none. |
+| `client_certificate_password_env` | string | `""` | The **name** of the environment variable holding the PKCS#12 password. Empty means the store has no password. |
+| `relay_fingerprints` | list | `[]` | `sha256:` plus 64 hex digits. Empty keeps the system trust store. A non-empty list accepts only those leaves, including a self-signed relay certificate, and does not also require a public CA. |
+| `password_env` | string | `OBS_WEBSOCKET_PASSWORD` | The **name** of an environment variable. Set to `""` for an OBS with authentication disabled. `wss://` does not replace this handshake. |
 | `connect_timeout_ms` | > 0 | `3000` | Applies to the TCP connect and the handshake together. |
 
 ### `ui`
@@ -113,7 +116,9 @@ rather than silently falling back to the default.
 ## Secrets
 
 The OBS password is read from an environment variable whose *name* you
-configure. The password itself is never a config value.
+configure. The password itself is never a config value. The PKCS#12 password,
+when a client certificate is set, works the same way: configure the variable
+name, not the password. An empty name means that PKCS#12 has no password.
 
 ```sh
 export OBS_WEBSOCKET_PASSWORD='...'
